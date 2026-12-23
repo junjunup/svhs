@@ -83,6 +83,23 @@ fn check_notices_changed_output() {
 }
 
 #[test]
+fn check_does_not_depend_on_how_fast_output_arrives() {
+    let d = Dir::new("pace");
+    d.write("run.sh", "echo one; sleep ${PAUSE:-0}; echo two\n");
+    let tape = |pause: &str| {
+        format!(
+            "Output p.svg\nEnv PAUSE '{pause}'\nSet TypingSpeed 5ms\nType 'sh run.sh'\nEnter\n\
+             Wait+Screen /one/\nWait\nSleep 300ms\nType 'sh run.sh'\nEnter\nWait+Screen /two\\n(.*\\n)*two/\nType 'x'\n"
+        )
+    };
+    d.write("p.tape", &tape("0"));
+    ok(&d.svhs(&["p.tape"]));
+    d.write("p.tape", &tape("0.2"));
+    let o = d.svhs(&["check", "p.tape"]);
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "ok    p.svg\n");
+}
+
+#[test]
 fn hidden_parts_are_left_out() {
     let d = Dir::new("hide");
     d.write(

@@ -22,7 +22,7 @@ pub struct Recording {
     pub fps: u32,
     pub cols: usize,
     pub height: usize,
-    /// The screen at each point where the tape paused, for `svhs check`.
+    /// The screen at the end of each pause, for `svhs check`.
     pub transcript: Vec<Vec<String>>,
     /// Raw output with timestamps in seconds, for asciicast export.
     pub output: Vec<(f64, String)>,
@@ -56,6 +56,10 @@ struct Recorder<'a> {
     /// The program is gone.
     ended: bool,
     transcript: Vec<Vec<String>>,
+    /// Whether the tape paused since the last key.
+    paused: bool,
+    /// Whether that pause was long enough for all output to arrive.
+    settled: bool,
     output: Vec<(f64, String)>,
 }
 
@@ -196,9 +200,31 @@ impl Recorder<'_> {
         }
     }
 
+    /// Waits until the program has nothing more to say, or for 100 ms.
+    fn settle(&mut self) {
+        let mut quiet = 0;
+        for _ in 0..10 {
+            let last = self.burst_end;
+            self.run_for(Duration::from_millis(10));
+            quiet = if self.burst_end == last { quiet + 1 } else { 0 };
+            if quiet == 2 || self.ended {
+                return;
+            }
+        }
+    }
+
+    /// Keeps the screen for `svhs check`. This happens after a pause and right
+    /// before the next key, never while output may still be on its way: a slower
+    /// computer has to end up with the same screens.
     fn note_screen(&mut self) {
+        if !self.visible {
+            return;
+        }
+        if !self.settled {
+            self.settle();
+        }
         let text = screen::text(&self.term);
-        if self.visible && !text.is_empty() && self.transcript.last() != Some(&text) {
+        if !text.is_empty() && self.transcript.last() != Some(&text) {
             self.transcript.push(text);
         }
     }
@@ -334,6 +360,8 @@ pub fn record(tape: &[Line], cfg: &Config) -> Result<Recording> {
         scrolled: 0,
         ended: false,
         transcript: Vec::new(),
+        paused: false,
+        settled: false,
         output: Vec::new(),
     };
 
@@ -349,7 +377,6 @@ pub fn record(tape: &[Line], cfg: &Config) -> Result<Recording> {
 
     r.syncing = false;
     r.commit();
-    r.note_screen();
     let end = r.tick_at(r.clock).max(r.frames.last().map_or(0, |f| f.at)) + 1;
     if r.frames.is_empty() {
         bail!("nothing was recorded: the whole tape is hidden");
@@ -375,6 +402,12 @@ fn play(r: &mut Recorder, tape: &[Line], cfg: &Config) -> Result<Vec<(PathBuf, F
     for l in tape {
         if r.ended {
             break;
+        }
+        if l.command.changes_screen() {
+            if r.paused {
+                r.note_screen();
+            }
+            (r.paused, r.settled) = (false, false);
         }
         match &l.command {
             Command::Output(_) | Command::Require(_) | Command::Env(..) | Command::Pragma(..) => {
@@ -425,7 +458,7 @@ fn play(r: &mut Recorder, tape: &[Line], cfg: &Config) -> Result<Vec<(PathBuf, F
             Command::Sleep(d) => {
                 r.run_for(*d);
                 if *d >= Duration::from_millis(250) {
-                    r.note_screen();
+                    (r.paused, r.settled) = (true, true);
                 }
             }
             Command::Wait { screen: whole, timeout, pattern } => {
@@ -447,7 +480,7 @@ fn play(r: &mut Recorder, tape: &[Line], cfg: &Config) -> Result<Vec<(PathBuf, F
                         screen::text(&r.term).join("\n")
                     );
                 }
-                r.note_screen();
+                (r.paused, r.settled) = (true, false);
             }
             Command::Screenshot(path) => {
                 let f = screen::capture(&r.term, &mut r.rows, 0, r.scrolled);
@@ -462,5 +495,6 @@ fn play(r: &mut Recorder, tape: &[Line], cfg: &Config) -> Result<Vec<(PathBuf, F
         }
         started = true;
     }
+    r.note_screen();
     Ok(screenshots)
 }

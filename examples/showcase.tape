@@ -6,7 +6,7 @@ Set Height 560
 Set Padding 26
 Set WindowBar Colorful
 Set BorderRadius 12
-Set Theme "Tokyo Night"
+Set Theme "TokyoNight"
 
 # svhs: light-theme "Tokyo Night Day"
 

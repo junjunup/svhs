@@ -90,6 +90,14 @@ pub enum Command {
     Pragma(String, String),
 }
 
+impl Command {
+    /// Whether the picture moves on: a key is pressed, or recording stops.
+    pub fn changes_screen(&self) -> bool {
+        use Command::*;
+        matches!(self, Type { .. } | Key { .. } | Chord { .. } | Scroll { .. } | Paste | Hide)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Line {
     pub command: Command,
