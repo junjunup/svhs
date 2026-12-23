@@ -108,4 +108,6 @@ VHS 没有的功能写在注释里，这样同一个脚本两边都能用：
 
 和 VHS 播放结果不一致就算 bug，欢迎带上脚本[提 issue](https://github.com/junjunup/svhs/issues)。
 
+代码和文档由 [Claude Code](https://claude.com/claude-code) 编写。
+
 MIT 许可。字体和主题的来源见 [THIRD_PARTY.md](THIRD_PARTY.md)。本项目与 Charm 无关，感谢他们设计了 tape 语言。

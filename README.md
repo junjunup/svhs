@@ -142,5 +142,7 @@ Tapes that play differently than in VHS are bugs; please
 [open an issue](https://github.com/junjunup/svhs/issues) with the tape. `cargo test` runs
 everything, `svhs examples/demo.tape` redraws the picture at the top.
 
+The code and these pages were written with [Claude Code](https://claude.com/claude-code).
+
 MIT licensed. Fonts and themes: [THIRD_PARTY.md](THIRD_PARTY.md). Not affiliated with Charm; thank
 you for the tape language.
