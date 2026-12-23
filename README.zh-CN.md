@@ -20,6 +20,10 @@ README 里的终端演示大多是 GIF：高分屏上发虚，只有一种配色
 - **小。** 数据见下文。
 - **独立。** 5 MB 的单个文件，不需要 ffmpeg、浏览器或额外字体。
 
+<img src="docs/gif-vs-svg.png" width="838" alt="同一张表格：GIF 发虚，SVG 清晰">
+
+同一个脚本，左边由 VHS 播放，右边由 svhs 播放。这是高分屏上 README 里的实际效果，再放大一倍。字体不同，是因为 VHS 用系统里装的字体，svhs 自带字体。
+
 ## 安装
 
 ```sh
@@ -72,7 +76,9 @@ VHS 没有的功能写在注释里，这样同一个脚本两边都能用：
     check: docs/*.tape
 ```
 
-这个页面上的图也是[这样检查](.github/workflows/ci.yml)的。
+比较的是每次停顿结束时的画面，和输出快慢无关。所以记得用 `Wait` 等命令跑完再往下走，这样 CI 机器再慢，看到的也和你一样。
+
+这个页面上的两个动画也是[这样检查](.github/workflows/ci.yml)的。
 
 ## 不只是文字
 
@@ -87,7 +93,7 @@ VHS 没有的功能写在注释里，这样同一个脚本两边都能用：
 | | GIF | SVG | SVG 实际传输 |
 |---|--:|--:|--:|
 | [vim 里滚动](bench/vim.tape) | 575 KB | 60 KB | 12 KB |
-| [100 行彩色日志](bench/log.tape) | 1154 KB | 147 KB | 15 KB |
+| [100 行彩色日志](bench/log.tape) | 1154 KB | 162 KB | 16 KB |
 | [每秒 20 次整屏重绘](bench/redraw.tape) | 1425 KB | 1115 KB | 108 KB |
 
 网页服务器会压缩 SVG，所以有最后一列。最后一行是对 svhs 最不利的情况，这种特效更适合做成视频。[`bench/run.sh`](bench/run.sh) 可以复现。

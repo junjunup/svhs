@@ -17,7 +17,7 @@ const ARMS: &str = "\
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Shape {
-    /// Path data relative to the top left corner of the cell.
+    /// Path data relative to the start of the row.
     pub path: String,
     pub opacity: Option<f64>,
     /// Fills whole areas, so its edges should not be smoothed.
@@ -50,24 +50,30 @@ pub fn is_drawn(c: char) -> bool {
     arms(c).is_some() || matches!(c, '╭'..='╰' | '\u{2580}'..='\u{259f}' | '\u{e0b0}' | '\u{e0b2}')
 }
 
-/// The shape of `c` in a cell of `w` by `h`, with `n` cells merged into one.
-pub fn shape(c: char, w: f64, h: f64, n: usize) -> Option<Shape> {
+/// How far lines reach into the row below. Two smoothed edges that only touch
+/// let the background shine through when the picture is scaled.
+pub const OVERLAP: f64 = 0.6;
+
+/// The shape of `c` in a cell of `w` by `h` at `x0`, with `n` cells merged into
+/// one. Lines reach `over` beyond the bottom edge.
+pub fn shape(c: char, x0: f64, w: f64, h: f64, n: usize, over: f64) -> Option<Shape> {
     let full = w * n as f64;
     let solid = |path: String| Some(Shape { path, opacity: None, solid: true });
     let line = |path: String| Some(Shape { path, opacity: None, solid: false });
     let t = (h / 22.0).round().max(1.0);
     let (cx, cy) = (w / 2.0, h / 2.0);
+    let rect = |x: f64, y: f64, w: f64, h: f64| rect(x0 + x, y, w, h);
 
-    if let Some([l, r, u, d]) = arms(c) {
+    if let Some(all) = arms(c) {
         if n > 1 {
-            let lines: &[(f64, f64)] = match l {
+            let lines: &[(f64, f64)] = match all[0] {
                 3 => &[(-t, t), (t, t)],
                 2 => &[(0.0, 2.0 * t)],
                 _ => &[(0.0, t)],
             };
             return line(lines.iter().map(|(o, k)| rect(0.0, cy + o - k / 2.0, full, *k)).collect());
         }
-        return line(junction(l, r, u, d, w, h, t));
+        return line(junction(all, x0, w, h, t, over));
     }
 
     let eighth = |k: u32| k as f64 / 8.0;
@@ -82,7 +88,7 @@ pub fn shape(c: char, w: f64, h: f64, n: usize) -> Option<Shape> {
                 '╯' => (true, true),
                 _ => (false, true),
             };
-            let x = |v: f64| num(if mx { w - v } else { v });
+            let x = |v: f64| num(x0 + if mx { w - v } else { v });
             let y = |v: f64| num(if my { h - v } else { v });
             let k = t / 2.0;
             let (cw, ccw) = if mx == my { (1, 0) } else { (0, 1) };
@@ -90,7 +96,7 @@ pub fn shape(c: char, w: f64, h: f64, n: usize) -> Option<Shape> {
             line(format!(
                 "M{} {}V{}A{big} {big} 0 0 {cw} {} {}H{}V{}H{}A{small} {small} 0 0 {ccw} {} {}V{}z",
                 x(cx - k),
-                y(h),
+                y(h + over),
                 y(cy + r),
                 x(cx + r),
                 y(cy - k),
@@ -99,7 +105,7 @@ pub fn shape(c: char, w: f64, h: f64, n: usize) -> Option<Shape> {
                 x(cx + r),
                 x(cx + k),
                 y(cy + r),
-                y(h),
+                y(h + over),
             ))
         }
         '▀' => solid(rect(0.0, 0.0, full, h / 2.0)),
@@ -123,13 +129,14 @@ pub fn shape(c: char, w: f64, h: f64, n: usize) -> Option<Shape> {
             let cells = [(8, 0.0, 0.0), (4, cx, 0.0), (2, 0.0, cy), (1, cx, cy)];
             solid(cells.iter().filter(|(b, ..)| q & b != 0).map(|(_, x, y)| rect(*x, *y, cx, cy)).collect())
         }
-        '\u{e0b0}' => line(format!("M0 0L{} {}L0 {}z", num(w), num(cy), num(h))),
-        '\u{e0b2}' => line(format!("M{0} 0L0 {1}L{0} {2}z", num(w), num(cy), num(h))),
+        '\u{e0b0}' => line(format!("M{0} 0L{1} {2}L{0} {3}z", num(x0), num(x0 + w), num(cy), num(h))),
+        '\u{e0b2}' => line(format!("M{0} 0L{1} {2}L{0} {3}z", num(x0 + w), num(x0), num(cy), num(h))),
         _ => None,
     }
 }
 
-fn junction(l: u8, r: u8, u: u8, d: u8, w: f64, h: f64, t: f64) -> String {
+fn junction(all: [u8; 4], x0: f64, w: f64, h: f64, t: f64, over: f64) -> String {
+    let [l, r, u, d] = all;
     let (cx, cy) = (w / 2.0, h / 2.0);
     let mut out = String::new();
     // One arm along its own axis. `from` and `to` are distances from the center,
@@ -137,13 +144,12 @@ fn junction(l: u8, r: u8, u: u8, d: u8, w: f64, h: f64, t: f64) -> String {
     let mut arm = |dir: usize, offset: f64, from: f64, thick: f64| {
         let (a, k) = (offset - thick / 2.0, thick);
         out += &match dir {
-            0 => rect(0.0, cy + a, cx - from, k),
-            1 => rect(cx + from, cy + a, w - cx - from, k),
-            2 => rect(cx + a, 0.0, k, cy - from),
-            _ => rect(cx + a, cy + from, k, h - cy - from),
+            0 => rect(x0, cy + a, cx - from, k),
+            1 => rect(x0 + cx + from, cy + a, w - cx - from, k),
+            2 => rect(x0 + cx + a, 0.0, k, cy - from),
+            _ => rect(x0 + cx + a, cy + from, k, h - cy - from + over),
         };
     };
-    let all = [l, r, u, d];
     for dir in 0..4 {
         let weight = all[dir];
         if weight == 0 {
@@ -194,13 +200,13 @@ mod tests {
     #[test]
     fn everything_marked_as_drawn_has_a_shape() {
         for c in ('\u{2500}'..='\u{259f}').chain(['\u{e0b0}', '\u{e0b2}']) {
-            assert_eq!(is_drawn(c), shape(c, 14.0, 29.0, 1).is_some(), "{c}");
+            assert_eq!(is_drawn(c), shape(c, 0.0, 14.0, 29.0, 1, 0.0).is_some(), "{c}");
         }
     }
 
     #[test]
     fn quadrants() {
-        let s = |c| shape(c, 10.0, 20.0, 1).unwrap().path;
+        let s = |c| shape(c, 0.0, 10.0, 20.0, 1, 1.0).unwrap().path;
         assert_eq!(s('▖'), "M0 10h5v10h-5z");
         assert_eq!(s('▝'), "M5 0h5v10h-5z");
         assert_eq!(s('▚'), "M0 0h5v10h-5zM5 10h5v10h-5z");
@@ -209,7 +215,14 @@ mod tests {
 
     #[test]
     fn runs_merge() {
-        assert_eq!(shape('█', 10.0, 20.0, 3).unwrap().path, "M0 0h30v20h-30z");
-        assert_eq!(shape('─', 10.0, 20.0, 4).unwrap().path, "M0 9.5h40v1h-40z");
+        assert_eq!(shape('█', 0.0, 10.0, 20.0, 3, 1.0).unwrap().path, "M0 0h30v20h-30z");
+        assert_eq!(shape('─', 0.0, 10.0, 20.0, 4, 1.0).unwrap().path, "M0 9.5h40v1h-40z");
+    }
+    #[test]
+    fn lines_reach_into_the_row_below() {
+        let s = |c| shape(c, 30.0, 10.0, 20.0, 1, 1.0).unwrap().path;
+        assert_eq!(s('│'), "M34.5 0h1v10h-1zM34.5 10h1v11h-1z");
+        assert_eq!(s('┘'), "M30 9.5h5.5v1h-5.5zM34.5 0h1v10.5h-1z");
+        assert!(s('╭').starts_with("M34.5 21V") && s('╭').contains("H40"));
     }
 }

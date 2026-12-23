@@ -24,6 +24,11 @@ reads the same scripts and writes SVG instead of video:
 - **Small.** See the numbers below.
 - **Self-contained.** A 5 MB binary. No ffmpeg, no browser, no fonts to install.
 
+<img src="docs/gif-vs-svg.png" width="838" alt="The same table twice: blurred as a GIF, sharp as an SVG">
+
+The same tape, played by VHS and by svhs, as a high-density screen shows it in a README, enlarged
+twice. The fonts differ because VHS uses the ones you have installed and svhs brings its own.
+
 ## Install
 
 ```sh
@@ -91,7 +96,10 @@ stale docs/demo.svg
 +mytool 1.5.0
 ```
 
-Everything on this page is checked [the same way](.github/workflows/ci.yml).
+What counts are the screens at the end of each pause, not how fast they appeared. So `Wait` for a
+command to finish before the tape goes on, and a slow CI machine will see the same thing you did.
+
+Both animations on this page are checked [this way](.github/workflows/ci.yml).
 
 ## More than text
 
@@ -106,7 +114,7 @@ The same tapes, played by VHS 2.0.1 and svhs:
 | | GIF | SVG | SVG over the network |
 |---|--:|--:|--:|
 | [Scrolling in vim](bench/vim.tape) | 575 KB | 60 KB | 12 KB |
-| [100 lines of colored log](bench/log.tape) | 1154 KB | 147 KB | 15 KB |
+| [100 lines of colored log](bench/log.tape) | 1154 KB | 162 KB | 16 KB |
 | [Every cell redrawn, 20 times a second](bench/redraw.tape) | 1425 KB | 1115 KB | 108 KB |
 
 Web servers compress SVG, hence the last column. The last row is the worst case for svhs: for

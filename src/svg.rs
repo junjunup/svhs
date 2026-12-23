@@ -144,7 +144,9 @@ impl Painter<'_> {
             let _ = write!(out, "<path d=\"{path}\"{}/>", Self::attrs(fill, &["k"]));
         }
 
-        // Lines and blocks.
+        // Lines and blocks. Those that look alike share one path, so there are
+        // no seams between them.
+        let mut shapes: Vec<(String, String)> = Vec::new();
         let mut i = 0;
         while i < row.len() {
             let c = row[i];
@@ -157,7 +159,9 @@ impl Painter<'_> {
             while i < row.len() && boxdraw::stretches(c.ch) && row[i] == c {
                 i += 1;
             }
-            let shape = boxdraw::shape(c.ch, w, h, i - from).expect("is_drawn");
+            // Where two transparent lines overlap, they would show a dot.
+            let over = if c.style.faint { 0.0 } else { boxdraw::OVERLAP };
+            let shape = boxdraw::shape(c.ch, cols[from] as f64 * w, w, h, i - from, over).expect("is_drawn");
             let fill = self.fill(c.style.fg, "fg");
             let mut extra = Vec::new();
             if shape.solid {
@@ -168,15 +172,17 @@ impl Painter<'_> {
             if c.style.faint {
                 opacity *= 0.5;
             }
-            let shown = if opacity < 1.0 { format!(" opacity=\"{}\"", num(opacity)) } else { String::new() };
-            let at = num(cols[from] as f64 * w);
-            let _ = write!(
-                out,
-                "<path{} d=\"{}\"{}{shown}/>",
-                if at == "0" { String::new() } else { format!(" transform=\"translate({at})\"") },
-                shape.path,
-                Self::attrs(fill, &extra)
-            );
+            let mut attrs = Self::attrs(fill, &extra);
+            if opacity < 1.0 {
+                let _ = write!(attrs, " opacity=\"{}\"", num(opacity));
+            }
+            match shapes.iter_mut().find(|s| s.0 == attrs) {
+                Some((_, path)) => *path += &shape.path,
+                None => shapes.push((attrs, shape.path)),
+            }
+        }
+        for (attrs, path) in shapes {
+            let _ = write!(out, "<path d=\"{path}\"{attrs}/>");
         }
 
         // Text, in runs of equal style. Characters outside the bundled font are
