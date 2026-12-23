@@ -75,6 +75,11 @@ fn check_notices_changed_output() {
     let out = String::from_utf8_lossy(&o.stdout);
     assert!(out.contains("-first") && out.contains("+second"), "{out}");
     ok(&d.svhs(&["check", "c.tape", "--ignore", "first|second"]));
+
+    d.write("new.tape", "Type@5ms 'echo'\nEnter\nWait\n");
+    let o = d.svhs(&["check", "new.tape", "c.tape", "--ignore", "first|second"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(String::from_utf8_lossy(&o.stdout), "missing new.svg\nok    c.svg\n");
 }
 
 #[test]

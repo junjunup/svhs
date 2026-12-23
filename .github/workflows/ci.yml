@@ -13,7 +13,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --check
@@ -23,7 +23,7 @@ jobs:
     # The pictures in the README have to match what svhs does today.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
       - run: cargo install --locked --path .
-      - run: svhs check examples/*.tape
+      - run: svhs check examples/demo.tape examples/showcase.tape

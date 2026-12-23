@@ -246,8 +246,14 @@ fn check_one(path: &Path, ignore: &[String]) -> Result<bool> {
     let mut fresh = true;
     let tty = std::io::stdout().is_terminal();
     for svg in svgs {
-        let old =
-            std::fs::read_to_string(&svg).with_context(|| format!("could not read {}", svg.display()))?;
+        let old = match std::fs::read_to_string(&svg) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                fresh = false;
+                println!("{} {}", paint(tty, "1;31", "missing"), svg.display());
+                continue;
+            }
+            read => read.with_context(|| format!("could not read {}", svg.display()))?,
+        };
         match check::compare(&old, &rec.transcript, &ignore).with_context(|| format!("{}", svg.display()))? {
             None => println!("{}    {}", paint(tty, "32", "ok"), svg.display()),
             Some(diff) => {
@@ -295,7 +301,7 @@ fn run() -> Result<bool> {
                 fresh &= check_one(t, &ignore)?;
             }
             if !fresh {
-                eprintln!("run svhs on the stale tapes to update them");
+                eprintln!("run svhs on these tapes to update them");
             }
             return Ok(fresh);
         }
